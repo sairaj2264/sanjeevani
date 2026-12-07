@@ -3,6 +3,6 @@ Fitness Tracker with Graphical Analytics
 
 ## Supabase
 
-The shared Supabase client factory lives in `supabase/client.js`. The frontend and backend each import the Supabase SDK from their own package.
+Supabase project configuration and shared database files belong in `supabase/`. The frontend uses the JavaScript SDK from its own package. The FastAPI backend uses the Python SDK listed in `backend/requirements.txt`.
 
-Install each app's dependencies from its own folder with `npm install`. The frontend can import `createFrontendSupabaseClient` from `frontend/src/supabaseClient.js` and pass the project URL and publishable key. The backend can import `createBackendSupabaseClient` from `backend/src/supabaseClient.js` and pass the project URL and secret key. Keep the secret key on the backend only.
+Install frontend dependencies from `frontend/` with `npm install`. For the FastAPI backend, from `backend/` run `uv venv` and `uv pip install -r requirements.txt`, then start the API with `uv run uvicorn app.main:app --reload`. The backend Supabase client is in `backend/app/supabase_client.py`; set `SUPABASE_URL` and `SUPABASE_SECRET_KEY` in the backend environment. Keep the secret key on the backend only.
