@@ -3,7 +3,7 @@ import { isSupabaseConfigured, supabase } from './supabaseClient.js'
 
 const routeFromHash = () => {
   const route = window.location.hash.slice(1)
-  return ['/signup', '/login', '/dashboard'].includes(route) ? route : '/'
+  return ['/signup', '/login', '/dashboard', '/parser', '/history'].includes(route) ? route : '/'
 }
 
 function Icon({ name, size = 20, className = '' }) {
@@ -62,13 +62,15 @@ function App() {
 
   useEffect(() => {
     if (!authReady) return
-    if (path === '/dashboard' && !session) navigate('/login')
+    if (['/dashboard', '/parser', '/history'].includes(path) && !session) navigate('/login')
     if ((path === '/login' || path === '/signup') && session) navigate('/dashboard')
   }, [authReady, path, session])
 
-  if (path === '/dashboard' && !authReady) return <div className="grid min-h-screen place-items-center text-sm text-slate-500"><div className="text-center"><span className="mx-auto mb-4 block size-8 animate-spin rounded-full border-2 border-mint border-t-transparent" />Getting your space ready…</div></div>
+  if (['/dashboard', '/parser', '/history'].includes(path) && !authReady) return <div className="grid min-h-screen place-items-center text-sm text-slate-500"><div className="text-center"><span className="mx-auto mb-4 block size-8 animate-spin rounded-full border-2 border-mint border-t-transparent" />Getting your space ready…</div></div>
   if (path === '/signup' || path === '/login') return <AuthPage mode={path.slice(1)} navigate={navigate} />
   if (path === '/dashboard' && session) return <DashboardPage user={session.user} navigate={navigate} />
+  if (path === '/parser' && session) return <JsonParserPage user={session.user} navigate={navigate} />
+  if (path === '/history' && session) return <MetricHistoryPage user={session.user} navigate={navigate} />
   return <LandingPage navigate={navigate} />
 }
 
@@ -207,9 +209,9 @@ function DashboardPage({ user, navigate }) {
   const name = profileName || user.user_metadata?.name || user.email?.split('@')[0] || 'there'
   const latest = metrics[0]
   const date = new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date())
-  const navItems = [['overview', 'Overview', 'chart'], ['body-metrics', 'Body metrics', 'scale'], ['check-ins', 'Check-ins', 'clock']]
+  const navItems = [['overview', 'Overview', 'chart']]
   return <div className="min-h-screen bg-[#f5f7f5] text-ink md:grid md:grid-cols-[230px_minmax(0,1fr)]">
-    <aside className="hidden border-r border-slate-200 bg-white px-5 py-7 md:sticky md:top-0 md:flex md:h-screen md:flex-col"><RouteLink to="/dashboard" navigate={navigate}><Brand /></RouteLink><p className="mb-3 mt-12 text-[10px] font-bold tracking-[.15em] text-slate-400">YOUR SPACE</p><nav className="space-y-1" aria-label="Dashboard navigation">{navItems.map(([id, label, icon], i) => <a key={id} href={`#${id}`} onClick={(e) => scrollTo(e, id)} className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold ${i === 0 ? 'bg-purple/10 text-purple' : 'text-slate-500 transition hover:bg-slate-50 hover:text-purple'}`}><Icon name={icon} size={18} />{label}</a>)}</nav><div className="mt-auto rounded-2xl bg-paper p-4"><span className="text-2xl text-pink">“</span><p className="mt-1 text-sm leading-6 text-slate-600">Small steps.<br /><b className="text-ink">Strong roots.</b></p><button type="button" onClick={signOut} className="mt-5 flex items-center gap-2 text-sm font-bold text-slate-500 hover:text-pink"><Icon name="logout" size={17} />Log out</button></div></aside>
+    <aside className="hidden border-r border-slate-200 bg-white px-5 py-7 md:sticky md:top-0 md:flex md:h-screen md:flex-col"><RouteLink to="/dashboard" navigate={navigate}><Brand /></RouteLink><p className="mb-3 mt-12 text-[10px] font-bold tracking-[.15em] text-slate-400">YOUR SPACE</p><nav className="space-y-1" aria-label="Dashboard navigation"><a href="#overview" onClick={(e) => scrollTo(e, 'overview')} className="flex items-center gap-3 rounded-xl bg-purple/10 px-3 py-3 text-sm font-semibold text-purple"><Icon name="chart" size={18} />Overview</a><RouteLink to="/parser" navigate={navigate} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-slate-500 transition hover:bg-slate-50 hover:text-purple"><Icon name="check" size={18} />Import JSON</RouteLink><RouteLink to="/history" navigate={navigate} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-slate-500 transition hover:bg-slate-50 hover:text-purple"><Icon name="clock" size={18} />History by date</RouteLink></nav><div className="mt-auto rounded-2xl bg-paper p-4"><span className="text-2xl text-pink">“</span><p className="mt-1 text-sm leading-6 text-slate-600">Small steps.<br /><b className="text-ink">Strong roots.</b></p><button type="button" onClick={signOut} className="mt-5 flex items-center gap-2 text-sm font-bold text-slate-500 hover:text-pink"><Icon name="logout" size={17} />Log out</button></div></aside>
     <main className="min-w-0 pb-24 md:pb-0" id="overview">
       <header className="sticky top-0 z-20 flex h-[60px] items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-7 md:static md:h-[76px] md:px-9"><div className="md:hidden"><Brand /></div><span className="hidden text-sm font-semibold text-slate-500 md:block">{date}</span><button type="button" onClick={signOut} className="flex items-center gap-2 rounded-full border border-slate-100 bg-white p-1.5 pr-2 text-sm font-semibold text-slate-600 transition hover:border-pink/30"><span className="grid size-8 place-items-center rounded-full bg-mint/30 text-xs font-bold text-emerald-900">{initials(name)}</span><span className="hidden max-w-40 truncate sm:inline">{name}</span><Icon name="logout" size={15} className="hidden sm:block" /></button></header>
       <div className="mx-auto max-w-7xl px-4 py-7 sm:px-7 md:px-9 md:py-9">
@@ -224,7 +226,7 @@ function DashboardPage({ user, navigate }) {
         <footer className="mt-7 hidden items-center justify-between text-xs text-slate-400 md:flex"><Brand /><span>Move with meaning, every day.</span></footer>
       </div>
     </main>
-    <nav className="fixed inset-x-0 bottom-0 z-30 grid min-h-[68px] grid-cols-4 border-t border-slate-200 bg-white/95 px-2 pb-[env(safe-area-inset-bottom)] pt-1 backdrop-blur md:hidden" aria-label="Mobile dashboard navigation">{navItems.map(([id, label, icon], i) => <a key={id} href={`#${id}`} onClick={(e) => scrollTo(e, id)} className={`grid place-items-center gap-0.5 text-[9px] font-bold ${i === 0 ? 'text-purple' : 'text-slate-400'}`}><Icon name={icon} size={18} /><span>{i === 1 ? 'Metrics' : label}</span></a>)}<button type="button" onClick={signOut} className="grid place-items-center gap-0.5 text-[9px] font-bold text-slate-400"><Icon name="logout" size={18} /><span>Log out</span></button></nav>
+    <nav className="fixed inset-x-0 bottom-0 z-30 grid min-h-[68px] grid-cols-4 border-t border-slate-200 bg-white/95 px-2 pb-[env(safe-area-inset-bottom)] pt-1 backdrop-blur md:hidden" aria-label="Mobile dashboard navigation"><a href="#overview" onClick={(e) => scrollTo(e, 'overview')} className="grid place-items-center gap-0.5 text-[9px] font-bold text-purple"><Icon name="chart" size={18} /><span>Overview</span></a><RouteLink to="/parser" navigate={navigate} className="grid place-items-center gap-0.5 text-[9px] font-bold text-slate-400"><Icon name="check" size={18} /><span>Import JSON</span></RouteLink><RouteLink to="/history" navigate={navigate} className="grid place-items-center gap-0.5 text-[9px] font-bold text-slate-400"><Icon name="clock" size={18} /><span>History</span></RouteLink><button type="button" onClick={signOut} className="grid place-items-center gap-0.5 text-[9px] font-bold text-slate-400"><Icon name="logout" size={18} /><span>Log out</span></button></nav>
   </div>
 }
 
@@ -246,6 +248,109 @@ function CompositionBar({ label, value, color }) {
   const number = Number(value); const valid = value !== null && value !== undefined && Number.isFinite(number)
   return <div><div className="flex items-center justify-between text-xs"><span className="font-medium text-slate-600">{label}</span><b className="text-ink">{valid ? `${formatMetric(number, 1)}%` : '—'}</b></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100"><span className={`block h-full rounded-full ${color}`} style={{ width: valid ? `${Math.min(number, 100)}%` : '0%' }} /></div></div>
 }
+
+function WorkspaceHeader({ title, detail, navigate }) {
+  return <header className="flex min-h-[70px] items-center justify-between border-b border-slate-200 bg-white px-4 sm:px-7"><RouteLink to="/dashboard" navigate={navigate}><Brand /></RouteLink><div className="hidden text-right sm:block"><p className="text-xs font-bold text-ink">{title}</p><p className="text-[10px] text-slate-500">{detail}</p></div><RouteLink to="/dashboard" navigate={navigate} className="text-xs font-bold text-purple hover:underline">← Dashboard</RouteLink></header>
+}
+
+function JsonParserPage({ user, navigate }) {
+  const [jsonText, setJsonText] = useState('')
+  const [measurementDate, setMeasurementDate] = useState(localDate())
+  const [parsed, setParsed] = useState(null)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [busy, setBusy] = useState(false)
+  const apiBase = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000').replace(/\/$/, '')
+
+  async function parseJson(event) {
+    event.preventDefault(); setError(''); setNotice(''); setParsed(null)
+    let source
+    try { source = JSON.parse(jsonText) } catch { setError('This does not look like valid JSON. Check the braces, commas, and quotation marks.'); return }
+    setBusy(true)
+    try {
+      const response = await fetch(`${apiBase}/metrics/parse`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(source) })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.detail || 'The parser could not read this JSON.')
+      setParsed(result)
+      setNotice(`Found ${Object.keys(result.metrics || {}).length} body metrics. Metadata such as units, statuses, and trends was skipped.`)
+    } catch (parseError) {
+      setError(parseError instanceof TypeError ? `Could not reach the FastAPI parser at ${apiBase}. Start the backend, then parse again.` : (parseError.message || 'The parser could not read this JSON.'))
+    } finally { setBusy(false) }
+  }
+
+  async function saveMetrics() {
+    if (!parsed || !supabase) { setError('Supabase is not configured for this frontend.'); return }
+    setBusy(true); setError(''); setNotice('')
+    const measuredAt = new Date(`${measurementDate}T12:00:00`).toISOString()
+    try {
+      const { error: insertError } = await supabase.from('metrics').insert({ user_id: user.id, measured_at: measuredAt, ...parsed.metrics })
+      if (insertError) throw insertError
+      if (Object.keys(parsed.user || {}).length) {
+        const { error: profileError } = await supabase.from('users').update(parsed.user).eq('id', user.id)
+        if (profileError) { setParsed(null); setJsonText(''); setNotice(`Metrics saved for ${formatDate(measuredAt)}. Personal details could not be updated: ${profileError.message}`); setBusy(false); return }
+      }
+      navigate('/history')
+    } catch (saveError) { setError(saveError.message || 'Could not save these metrics to Supabase.') }
+    finally { setBusy(false) }
+  }
+
+  return <WorkspacePage navigate={navigate} active="parser" title="Import health data" detail="Paste your body composition JSON"><div className="mx-auto max-w-6xl px-4 py-7 sm:px-7 md:py-10">
+    <div className="mb-7 max-w-2xl"><span className="text-[10px] font-bold tracking-[.14em] text-purple">JSON PARSER</span><h1 className="mt-2 font-display text-3xl font-semibold tracking-[-.05em] sm:text-4xl">Bring your stats in.</h1><p className="mt-3 text-sm leading-6 text-slate-500">Paste the health report as-is. Sanjeevani extracts personal details and metric values, then skips units, status labels, and trend notes.</p></div>
+    {error && <div role="alert" className="mb-4 rounded-xl border border-pink/20 bg-pink/10 p-3 text-sm text-[#a3194d]">{error}</div>}{notice && <div role="status" className="mb-4 rounded-xl border border-mint/30 bg-mint/10 p-3 text-sm text-emerald-900">{notice}</div>}
+    <div className="grid gap-4 xl:grid-cols-[1.1fr_.9fr]">
+      <form onSubmit={parseJson} className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm sm:rounded-3xl sm:p-6"><div className="flex items-center justify-between gap-3"><label htmlFor="health-json" className="font-display text-lg font-semibold">Paste JSON</label><span className="rounded-full bg-paper px-3 py-1 text-[10px] font-semibold text-slate-500">JSON input</span></div><textarea id="health-json" value={jsonText} onChange={(event) => { setJsonText(event.target.value); setParsed(null) }} required spellCheck="false" placeholder={'{\n  "personal_info": {\n    "age": 22,\n    "gender": "male",\n    "height": { "feet": 5, "inches": 11 }\n  },\n  "body_composition": {\n    "body_weight": { "value": 65.6, "unit": "kg" },\n    "bmi": { "value": 20.2 }\n  }\n}'} className="mt-4 min-h-[300px] w-full resize-y rounded-xl border border-slate-200 bg-[#fafbf9] p-4 font-mono text-xs leading-6 text-slate-700 outline-none placeholder:text-slate-400 focus:border-mint focus:ring-4 focus:ring-mint/15 sm:min-h-[390px]"/><div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><label className="text-xs font-bold text-slate-600">Measurement date<input type="date" value={measurementDate} onChange={(event) => setMeasurementDate(event.target.value)} required className="mt-2 block min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm text-ink focus:border-mint focus:outline-none focus:ring-4 focus:ring-mint/15" /></label><button type="submit" disabled={busy || !jsonText.trim()} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-ink px-5 text-sm font-bold text-white transition hover:bg-purple disabled:cursor-wait disabled:opacity-50">{busy && !parsed ? 'Parsing…' : 'Parse JSON'}<Icon name="arrow" size={17} /></button></div></form>
+      <section className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm sm:rounded-3xl sm:p-6"><div className="flex items-center justify-between"><div><span className="text-[9px] font-bold tracking-[.13em] text-purple">EXTRACTED DATA</span><h2 className="mt-1 font-display text-lg font-semibold">Review before saving</h2></div><span className="grid size-10 place-items-center rounded-xl bg-mint/20 text-emerald-800"><Icon name="check" /></span></div>
+        {!parsed ? <div className="mt-5 grid min-h-[250px] place-items-center rounded-xl border border-dashed border-slate-200 bg-[#fafbf9] px-5 text-center sm:min-h-[330px]"><div><span className="mx-auto grid size-12 place-items-center rounded-2xl bg-purple/10 text-purple"><Icon name="sparkle" size={22} /></span><p className="mt-4 text-sm font-semibold text-slate-700">Your preview will show here</p><p className="mt-1 max-w-xs text-xs leading-5 text-slate-500">Parse the pasted JSON to check what will be saved.</p></div></div> : <div className="mt-5 space-y-5">
+          <div><p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">Personal details · saved to your profile</p><div className="grid grid-cols-2 gap-2">{Object.entries(parsed.user || {}).map(([key, value]) => <DataPreview key={key} label={humanize(key)} value={value} />)}{!Object.keys(parsed.user || {}).length && <p className="col-span-2 text-xs text-slate-400">No personal details found.</p>}</div></div>
+          <div><p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">Measurement · {formatDate(`${measurementDate}T12:00:00`)}</p><div className="grid grid-cols-2 gap-2">{Object.entries(parsed.metrics || {}).map(([key, value]) => <DataPreview key={key} label={humanize(key)} value={value} />)}</div></div>
+          <button type="button" onClick={saveMetrics} disabled={busy} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-mint px-5 font-bold text-[#073a35] transition hover:bg-[#24ebc8] disabled:cursor-wait disabled:opacity-60">{busy ? 'Saving…' : 'Save stats to my account'}<Icon name="check" size={18} /></button>
+        </div>}
+      </section>
+    </div>
+  </div></WorkspacePage>
+}
+
+function DataPreview({ label, value }) {
+  return <div className="min-w-0 rounded-xl bg-paper px-3 py-2.5"><p className="truncate text-[9px] font-semibold text-slate-500">{label}</p><p className="mt-0.5 truncate text-sm font-bold text-ink">{String(value)}</p></div>
+}
+
+function WorkspacePage({ navigate, title, detail, active = 'history', children }) {
+  const itemClass = (key) => `grid place-items-center gap-0.5 text-[9px] font-bold ${active === key ? 'text-purple' : 'text-slate-400'}`
+  return <div className="min-h-screen bg-[#f5f7f5] pb-20 md:pb-0"><WorkspaceHeader title={title} detail={detail} navigate={navigate}/>{children}<nav className="fixed inset-x-0 bottom-0 z-30 grid min-h-[68px] grid-cols-4 border-t border-slate-200 bg-white/95 px-2 pb-[env(safe-area-inset-bottom)] pt-1 backdrop-blur md:hidden" aria-label="Mobile workspace navigation"><RouteLink to="/dashboard" navigate={navigate} className={itemClass('overview')}><Icon name="chart" size={18}/><span>Overview</span></RouteLink><RouteLink to="/parser" navigate={navigate} className={itemClass('parser')}><Icon name="check" size={18}/><span>Import JSON</span></RouteLink><RouteLink to="/history" navigate={navigate} className={itemClass('history')}><Icon name="clock" size={18}/><span>History</span></RouteLink><button type="button" onClick={() => { supabase?.auth.signOut(); navigate('/') }} className="grid place-items-center gap-0.5 text-[9px] font-bold text-slate-400"><Icon name="logout" size={18}/><span>Log out</span></button></nav></div>
+}
+
+function MetricHistoryPage({ user, navigate }) {
+  const [records, setRecords] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [selectedDate, setSelectedDate] = useState('all')
+  useEffect(() => {
+    let active = true
+    supabase.from('metrics').select('id, measured_at, created_at, body_weight, bmi, body_fat, muscle_rate, body_water, bone_mass, bmr, metabolic_age, visceral_fat, subcutaneous_fat, protein_mass, muscle_mass, weight_without_fat, obesity_level, skeletal_muscle_mass, ideal_body_weight, water_weight, obesity_grade, fat_mass, body_score').eq('user_id', user.id).order('created_at', { ascending: false }).limit(200).then(({ data, error: queryError }) => {
+      if (!active) return
+      if (queryError) setError(queryError.message)
+      else setRecords(data || [])
+      setLoading(false)
+    })
+    return () => { active = false }
+  }, [user.id])
+  const dateKeys = [...new Set(records.map((record) => localDate(new Date(record.created_at))))]
+  const visibleRecords = selectedDate === 'all' ? records : records.filter((record) => localDate(new Date(record.created_at)) === selectedDate)
+  const groups = visibleRecords.reduce((result, record) => { const key = localDate(new Date(record.created_at)); (result[key] ||= []).push(record); return result }, {})
+  return <WorkspacePage navigate={navigate} active="history" title="Stats history" detail="Browse uploads by date"><div className="mx-auto max-w-6xl px-4 py-7 sm:px-7 md:py-10">
+    <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><span className="text-[10px] font-bold tracking-[.14em] text-purple">YOUR MEASUREMENTS</span><h1 className="mt-2 font-display text-3xl font-semibold tracking-[-.05em] sm:text-4xl">Stats by date.</h1><p className="mt-2 text-sm text-slate-500">Choose a date to review the health stats uploaded that day.</p></div><label className="text-xs font-bold text-slate-600">Uploaded date<select value={selectedDate} onChange={(event) => setSelectedDate(event.target.value)} className="mt-2 block min-h-11 w-full min-w-56 rounded-xl border border-slate-200 bg-white px-3 text-sm text-ink focus:border-mint focus:outline-none focus:ring-4 focus:ring-mint/15"><option value="all">All dates ({records.length})</option>{dateKeys.map((key) => <option key={key} value={key}>{formatDate(`${key}T12:00:00`)} · {records.filter((record) => localDate(new Date(record.created_at)) === key).length}</option>)}</select></label></div>
+    {error && <div role="alert" className="mb-4 rounded-xl bg-pink/10 p-3 text-sm text-[#a3194d]">{error}</div>}
+    {loading ? <div className="grid min-h-60 place-items-center text-sm text-slate-500"><span className="mr-2 inline-block size-5 animate-spin rounded-full border-2 border-mint border-t-transparent"/>Loading your upload history…</div> : !visibleRecords.length ? <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-14 text-center"><span className="mx-auto grid size-12 place-items-center rounded-2xl bg-mint/20 text-emerald-800"><Icon name="clock" size={22}/></span><h2 className="mt-4 font-display text-xl font-semibold">No stats for this date yet</h2><p className="mt-2 text-sm text-slate-500">Import a measurement JSON to start your dated history.</p><RouteLink to="/parser" navigate={navigate} className="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-ink px-4 text-sm font-bold text-white hover:bg-purple">Import JSON <Icon name="arrow" size={17}/></RouteLink></div> : <div className="space-y-6">{Object.entries(groups).map(([dateKey, dailyRecords]) => <section key={dateKey} className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm sm:rounded-3xl"><div className="flex items-center justify-between border-b border-slate-100 px-4 py-4 sm:px-6"><div><span className="text-[9px] font-bold tracking-[.14em] text-purple">UPLOAD DATE</span><h2 className="mt-1 font-display text-lg font-semibold">{formatDate(`${dateKey}T12:00:00`)}</h2></div><span className="rounded-full bg-mint/20 px-3 py-1 text-[10px] font-bold text-emerald-900">{dailyRecords.length} {dailyRecords.length === 1 ? 'reading' : 'readings'}</span></div><div className="divide-y divide-slate-100">{dailyRecords.map((record) => <article key={record.id} className="p-4 sm:px-6"><div className="mb-3 flex items-center justify-between"><span className="text-xs font-bold text-ink">Uploaded {new Intl.DateTimeFormat('en', { hour: 'numeric', minute: '2-digit' }).format(new Date(record.created_at))}</span><span className="text-[10px] text-slate-400">Measured {formatDate(record.measured_at)}</span></div><div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7"><HistoryValue label="Weight" value={record.body_weight} unit="kg" digits={2}/><HistoryValue label="BMI" value={record.bmi} digits={1}/><HistoryValue label="Body fat" value={record.body_fat} unit="%"/><HistoryValue label="Muscle rate" value={record.muscle_rate} unit="%"/><HistoryValue label="Body water" value={record.body_water} unit="%"/><HistoryValue label="BMR" value={record.bmr} unit="kcal" digits={0}/><HistoryValue label="Score" value={record.body_score} digits={0}/></div><details className="mt-3"><summary className="cursor-pointer text-[10px] font-bold text-purple">Show all saved stats</summary><div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">{Object.entries(record).filter(([key, value]) => !['id', 'measured_at', 'created_at', 'body_weight', 'bmi', 'body_fat', 'muscle_rate', 'body_water', 'bmr', 'body_score'].includes(key) && value !== null).map(([key, value]) => <HistoryValue key={key} label={humanize(key)} value={value}/>)}</div></details></article>)}</div></section>)}</div>}
+  </div></WorkspacePage>
+}
+
+function HistoryValue({ label, value, unit = '', digits = 1 }) {
+  const shown = typeof value === 'number' || (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))) ? formatMetric(value, digits) : value ?? '—'
+  return <div className="min-w-0 rounded-xl bg-paper px-3 py-2"><p className="truncate text-[9px] font-semibold text-slate-500">{label}</p><p className="mt-0.5 truncate text-sm font-bold text-ink">{shown}<small className="ml-1 text-[9px] font-medium text-slate-400">{unit}</small></p></div>
+}
+
+function humanize(key) { return key.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()) }
+function localDate(date = new Date()) { const year = date.getFullYear(); const month = String(date.getMonth() + 1).padStart(2, '0'); const day = String(date.getDate()).padStart(2, '0'); return `${year}-${month}-${day}` }
 
 function formatMetric(value, digits = 1) { if (value === null || value === undefined || value === '') return '—'; const number = Number(value); return Number.isFinite(number) ? number.toFixed(digits) : '—' }
 function formatDate(value) { return value ? new Intl.DateTimeFormat('en', { month: 'long', day: 'numeric', year: 'numeric' }).format(new Date(value)) : 'Most recent check-in' }
