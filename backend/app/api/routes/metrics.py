@@ -1,17 +1,17 @@
-from fastapi import APIRouter
+from typing import Any
 
-from app.contracts.metric_import import MetricImportRequest, MetricImportResponse
-from app.services.metric_parser import parse_metric_import
+from fastapi import APIRouter, HTTPException
+
+from app.contracts.metrics import ParsedMetricPayload
+from app.services.metrics_parser import parse_metrics_payload
 
 router = APIRouter(prefix="/metrics", tags=["metrics"])
 
 
-@router.post(
-    "/parse",
-    response_model=MetricImportResponse,
-    response_model_exclude_none=True,
-    summary="Parse a body-composition JSON payload",
-)
-def parse_metrics(payload: MetricImportRequest) -> MetricImportResponse:
-    """Return only profile and measurement fields; metadata is ignored."""
-    return MetricImportResponse.model_validate(parse_metric_import(payload))
+@router.post("/parse", response_model=ParsedMetricPayload)
+def parse_metrics(payload: dict[str, Any]) -> ParsedMetricPayload:
+    try:
+        parsed = parse_metrics_payload(payload)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    return ParsedMetricPayload(user=parsed.user, metrics=parsed.metrics)
